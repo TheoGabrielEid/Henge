@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Download macOS (or use a copy already on this device) and install it on a new Mac.
 struct InstallView: View {
@@ -15,6 +16,7 @@ struct InstallView: View {
     @State private var stageStarted = Date()
     @State private var stageSeen = -1
     @State private var confirmDeleteDownload: MacOSRelease?
+    @State private var exportItem: ExportItem?
     @AppStorage("henge.cpus") private var cpus = 4
 
     var body: some View {
@@ -55,6 +57,17 @@ struct InstallView: View {
                 HStack(spacing: 0) {
                     Button { release = r } label: { versionRow(r) }
                         .buttonStyle(.plain)
+                    if Installer.haveImage(r) && !installer.busy {
+                        Button { exportItem = ExportItem(url: Installer.imagePath(r)) } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Desk.accentLight)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Export the \(r.name) IPSW")
+                    }
                     if (Installer.haveImage(r) || Installer.partSize(r) != nil) && !installer.busy { // restore images are 15-25 GB: deleting one should be easy to find
                         Button { confirmDeleteDownload = r } label: {
                             Image(systemName: "trash")
@@ -69,6 +82,9 @@ struct InstallView: View {
                     }
                 }
                     .contextMenu {
+                        if Installer.haveImage(r) {
+                            Button("Export IPSW…") { exportItem = ExportItem(url: Installer.imagePath(r)) }
+                        }
                         if Installer.haveImage(r) || Installer.partSize(r) != nil {
                             Button("Delete Download", role: .destructive) { confirmDeleteDownload = r }
                         }
@@ -84,6 +100,10 @@ struct InstallView: View {
                 if let r = confirmDeleteDownload { Installer.deleteImage(r) }
                 refresh += 1
             }
+        }
+        .sheet(item: $exportItem) { item in
+            IPSWExporter(url: item.url)
+                .ignoresSafeArea()
         }
 
         DeskHeading("New Mac")
@@ -313,4 +333,20 @@ private struct LogTail: View {
             }
         }
     }
+}
+
+private struct ExportItem: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+/// Copies a downloaded .ipsw to a location chosen in Files without loading it into memory.
+private struct IPSWExporter: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
 }
