@@ -15,7 +15,18 @@ name: Build Henge IPA
 
 # Manual only (Actions tab > Build Henge IPA > Run workflow): pushes to main don't build an IPA.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-15
+          - macos-latest
+          - xcode-27
 
 env:
   HUSK: ${{ github.workspace }}/Husk
@@ -26,8 +37,8 @@ env:
 
 jobs:
   build:
-    # Standard macOS runner (xcode-27 was stuck in queue).
-    runs-on: macos-latest
+    # Default to Intel macOS runner to avoid arm64 queue timeouts.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 120
 
     steps:
